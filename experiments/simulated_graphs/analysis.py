@@ -110,4 +110,17 @@ def twin_comparison(stage_real, stage_twin, setting, keys=MAIN):
                         "theta_real_B3": a.B3, "theta_twin_B3": b.B3, "shift_idx": (a.idx_B3 - b.idx_B3).abs(),
                         "seed_sd_idx": a.B3_sd_idx})
     out["structural"] = (out.amp_ratio >= 2) | (out.shift_idx > 3 * np.maximum(out.seed_sd_idx, 0.5))
+    # additional, criterion-free statistics: does the detector order the sweep at all (rho with |dtheta|), and does
+    # that ordering survive degree-preserving rewiring (rho of real vs twin distance matrices)?
+    iu = np.triu_indices(len(idx), 1)
+    xs = real[0]["x"][idx]
+    dth = np.abs(xs[:, None] - xs[None, :])[iu]
+    for k in keys:
+        if k[0] == "DEG":
+            continue
+        rr = [r["D"][k][np.ix_(idx, idx)][iu] for r in real]
+        tt = {t["seed"]: t["D"][k][iu] for t in twin}
+        out.loc[k[0], "rho(D_real, |dtheta|)"] = np.mean([spearmanr(a, dth).statistic for a in rr])
+        out.loc[k[0], "rho(D_twin, |dtheta|)"] = np.mean([spearmanr(t["D"][k][iu], dth).statistic for t in twin])
+        out.loc[k[0], "rho(D_real, D_twin)"] = np.mean([spearmanr(a, tt[r["seed"]]).statistic for a, r in zip(rr, real) if r["seed"] in tt])
     return out.drop(index="DEG", errors="ignore"), sub, twin

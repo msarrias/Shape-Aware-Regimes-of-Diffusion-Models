@@ -205,7 +205,8 @@ def rule_speed(D, x):
 def rule_foote(D, x, w):
     """Rule B: Foote novelty with a Gaussian-tapered checkerboard kernel of half-width w on the distance matrix.
     Score at the boundary between points b-1 and b: weighted mean of cross-block distances minus the average of the
-    two within-block weighted means (blocks truncated at the edges, weights renormalised)."""
+    two within-block weighted means (blocks truncated at the edges, weights renormalised; each block needs >= 2
+    points, so the first and last boundaries are not scored)."""
     m = len(D)
     off = np.arange(-w, w) + 0.5
     taper = np.exp(-0.5 * (off[:, None] ** 2 + off[None, :] ** 2) / (w / 2) ** 2)
@@ -215,7 +216,7 @@ def rule_foote(D, x, w):
         ok = (idx >= 0) & (idx < m)
         past = (idx < b) & ok
         fut = (idx >= b) & ok
-        if past.sum() < 1 or fut.sum() < 1:
+        if past.sum() < 2 or fut.sum() < 2:          # a 1-point block has no within-block distances (edge artefact)
             continue
         sub = D[np.ix_(idx[ok], idx[ok])]
         T = taper[np.ix_(ok, ok)]
@@ -229,6 +230,9 @@ def rule_foote(D, x, w):
         nov[b - 1] = cross - within
     i = int(np.nanargmax(nov))
     return 0.5 * (x[i] + x[i + 1]), nov
+
+
+CP_VERSION = 2      # 2: Foote blocks need >= 2 points per side
 
 
 def change_points(D, x):

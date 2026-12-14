@@ -1,0 +1,12 @@
+setting,delta_lim range,SAGD ≈ DEG? (S3: SAGD_lim),SAGD structural (S5),SAGD_res structural (S5),SGD structural (S5),NetLSD structural (S5),"best detector (A, theta-hat)",recovery thr (BH / Lap / CTD-emb) vs KS
+S2_k6,0.24–39.70,no (rho 0.32±0.04),–,–,–,–,"SGD (56.5, 0.000384)",
+S2_k10,0.12–16.73,no (rho 0.58±0.03),no,yes,yes,yes,"SGD (80.8, 0.000229)",
+S2_k20,0.05–4.70,no (rho 0.86±0.01),–,–,–,–,"SAGD (8.2, 0.0522)",
+S3_c3,0.68–0.83,no (rho 0.27±0.06),–,–,–,–,none reproducible,0.31 / 0.19 / 0.09 vs 0.27
+S3_c5,0.30–0.36,no (rho 0.36±0.09),no,no,no,no,none reproducible,0.44 / 0.31 / 0.26 vs 0.38
+S3_c10,0.12–0.15,no (rho 0.65±0.05),–,–,–,–,none reproducible,0.54 / 0.54 / 0.54 vs 0.52
+S3_c20,0.05–0.08,no (rho 0.87±0.03),no,no,yes,no,"SAGD_res (10.7, 0.0633)",0.64 / 0.64 / 0.62 vs 0.63
+S4_c3,0.29–0.55,no (rho 0.08±0.05),–,–,–,–,none reproducible,0.49 / 0.26 / 0.09 vs 0.27
+S4_c5,0.23–0.30,no (rho 0.08±0.03),no,no,no,no,none reproducible,0.54 / 0.16 / 0.11 vs 0.38
+S4_c10,0.10–0.14,no (rho 0.11±0.14),–,–,–,–,none reproducible,0.67 / 0.42 / 0.29 vs 0.52
+S4_c20,0.05–0.08,no (rho 0.12±0.15),no,no,no,no,none reproducible,0.75 / 0.57 / 0.52 vs 0.63

@@ -101,7 +101,7 @@ def sweep_job(setting, seed):
     built = [build(spec, t, seed, i) for i, t in enumerate(theta)]
     sums = summarise_sweep([g for g, _ in built], [t for _, t in built], seed)
     D, cps = analyse(sums, x)
-    return dict(setting=setting, seed=seed, theta=theta, x=x, D=D, cps=cps,
+    return dict(setting=setting, seed=seed, theta=theta, x=x, D=D, cps=cps, cp_version=det.CP_VERSION,
                 stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums])
 
 
@@ -121,7 +121,7 @@ def twin_job(setting, seed):
         info.append(dict(edges=m, swaps=swaps))
     sums = summarise_sweep(twins, truths, seed)
     D, cps = analyse(sums, x[idx])
-    return dict(setting=setting, seed=seed, idx=idx, theta=theta[idx], x=x[idx], D=D, cps=cps, stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums],
+    return dict(setting=setting, seed=seed, idx=idx, theta=theta[idx], x=x[idx], D=D, cps=cps, cp_version=det.CP_VERSION, stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums],
                 info=info)
 
 
@@ -216,7 +216,7 @@ def run_parallel(tasks, n_jobs, label):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("stage", choices=["s0", "s1", "s2", "s3", "s4", "s5", "s5b", "s6"])
+    ap.add_argument("stage", choices=["s0", "s1", "s2", "s3", "s4", "s5", "s5b", "s6", "cp"])
     ap.add_argument("--jobs", type=int, default=8)
     a = ap.parse_args()
     t0 = time.time()
@@ -224,6 +224,16 @@ if __name__ == "__main__":
         res = cached(CACHE / "s0" / f"s0_{key_of({'stage': 's0'})}.jbl", s0_job)
         print(json.dumps({k: v for k, v in res.items() if k not in ("ks", "timing")}, default=float, indent=1))
         print(res["ks"], res["timing"])
+    elif a.stage == "cp":
+        # recompute change points of every cached sweep from its stored distance matrices (no eigendecompositions)
+        files = sorted(CACHE.glob("s[2-6]*/*/seed*.jbl"))
+        for f in tqdm(files, desc="cp", file=sys.stdout):
+            r = joblib.load(f)
+            if r.get("cp_version") != det.CP_VERSION:
+                r["cps"] = {k: det.change_points(M, r["x"]) for k, M in r["D"].items()}
+                r["cp_version"] = det.CP_VERSION
+                joblib.dump(r, str(f) + ".tmp", compress=3)
+                os.replace(str(f) + ".tmp", f)
     elif a.stage == "s1":
         def one(name, seed):
             return cached(CACHE / "s1" / f"{name}_seed{seed}_{key_of(dict(S1_FAMILIES[name][0], family=name, seed=seed))}.jbl",

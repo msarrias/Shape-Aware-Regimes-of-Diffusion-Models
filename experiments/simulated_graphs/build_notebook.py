@@ -89,6 +89,33 @@ ax.set_xlabel(r"$\lambda_2(L_{\mathrm{sym}})$"); ax.set_ylabel(r"$\delta_{\lim}$
 an.save(fig, "S1_delta_vs_lambda2"); plt.show()
 """)
 md(V["S1"])
+md(r"""
+### Pooled regime relation (all S1–S4 graphs)
+
+The fraction of graphs with $\delta_{\lim}<0.1$ and with $\delta_{\lim}>1$, binned by $\lambda_2(L_{\mathrm{sym}})$ and by the Prop. 5 factor $\frac{1}{d_{\min}}(\frac{1}{\lambda_2}+2)$. Also $\delta_{\lim}\cdot\bar d$ for well-connected graphs ($\lambda_2>0.3$).
+""")
+code(r"""
+pool = [s1.assign(src="S1")]
+for stage, pref in (("s2", "S2_k"), ("s3", "S3_c"), ("s4", "S4_c")):
+    for setting in [k for k in SETTINGS if k.startswith(pref)]:
+        R = an.load(stage, setting)
+        if R: pool.append(an.stats_frame(R).assign(src=setting))
+pool = pd.concat(pool, ignore_index=True)
+bins = [0, 1e-3, 1e-2, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 1.0]
+g = pool.groupby(pd.cut(pool.lambda2, bins), observed=True).delta_lim
+display(pd.DataFrame({"graphs": g.size(), "median delta_lim": g.median(), "P(delta<0.1)": g.apply(lambda x: (x < 0.1).mean()), "P(delta>1)": g.apply(lambda x: (x > 1).mean())}))
+pb = [0, 0.3, 0.5, 1, 3, 10, 100, 1e7]
+g = pool.groupby(pd.cut(pool.prop5, pb), observed=True).delta_lim
+display(pd.DataFrame({"graphs": g.size(), "median delta_lim": g.median(), "P(delta<0.1)": g.apply(lambda x: (x < 0.1).mean()), "P(delta>1)": g.apply(lambda x: (x > 1).mean())}))
+wc = pool[pool.lambda2 > 0.3]
+print(f"lambda2 > 0.3: delta_lim * mean degree = {np.median(wc.delta_lim * wc.mean_degree):.2f} (IQR {np.percentile(wc.delta_lim * wc.mean_degree, 25):.2f}-{np.percentile(wc.delta_lim * wc.mean_degree, 75):.2f}), n = {len(wc)}")
+fig, ax = plt.subplots(figsize=(4.4, 3.0), constrained_layout=True)
+for src, d in pool.groupby(pool.src.str[:2]):
+    ax.scatter(d.lambda2, d.delta_lim, s=3, alpha=0.4, label=src)
+ax.set_xscale("log"); ax.set_yscale("log"); ax.axhline(0.1, color="0.5", ls=":", lw=0.8); ax.axhline(1, color="0.5", ls=":", lw=0.8)
+ax.set_xlabel(r"$\lambda_2(L_{\mathrm{sym}})$"); ax.set_ylabel(r"$\delta_{\lim}$"); ax.legend(markerscale=3)
+an.save(fig, "pooled_delta_vs_lambda2"); plt.show()
+""")
 
 
 # ---------------------------------------------------------------- sweep helpers
@@ -205,6 +232,12 @@ A detector is **structural** if either:
 - its $\hat\theta$ (rule B3) moves by more than 3 seed standard deviations. The seed s.d. is floored at half a grid step.
 
 Otherwise it is degree-driven. DEG is unchanged by construction and is omitted.
+
+**Added statistics, not part of the spec's criterion.** In the SBM sweeps no detector has a reproducible change point, so the criterion above compares noise with noise there. We therefore also report:
+- $\rho(D,|\Delta\theta|)$: does a detector's distance grow with parameter separation at all? This is computed for the real sweep and for the twin sweep.
+- $\rho(D_{\mathrm{real}},D_{\mathrm{twin}})$: does that ordering survive rewiring?
+
+A detector that orders the real sweep but not the twin sweep is seeing structure. One that orders both equally is seeing degrees.
 """)
 code(r"""
 S5 = {}
@@ -269,14 +302,19 @@ for setting, stage in (("S2_k10", "s2"), ("S3_c5", "s3"), ("S3_c20", "s3"), ("S4
     for nm in det.NORMS:
         ref = ("DEG", "raw") if setting.startswith(("S2", "S4")) else ("SAGD_lim", nm)
         m, s = an.spearman_with(R, ("SAGD", nm), ref)
-        rows.append({"setting": setting, "norm": nm, "B3": t.loc[f"SAGD/{nm}", "B3"], "B3_sd_idx": t.loc[f"SAGD/{nm}", "B3_sd_idx"],
-                     "amp": t.loc[f"SAGD/{nm}", "amp"], "rho(D_SAGD, D_ref)": m, "sd": s, "ref": "/".join(ref)})
+        lbl = "SAGD" if nm == "repo" else f"SAGD/{nm}"       # cp_summary names the repo default plainly "SAGD"
+        rows.append({"setting": setting, "norm": nm, "B3": t.loc[lbl, "B3"], "B3_sd_idx": t.loc[lbl, "B3_sd_idx"],
+                     "amp": t.loc[lbl, "amp"], "rho(D_SAGD, D_ref)": m, "sd": s, "ref": "/".join(ref)})
 S6norm = pd.DataFrame(rows).set_index(["setting", "norm"]); display(S6norm)
 """)
 md(V["S6"])
 
 # ---------------------------------------------------------------- verdict
-md("## Verdict table")
+md(r"""
+## Verdict table
+
+**best detector**: largest amplitude among SAGD, SAGD$_{\mathrm{res}}$, SGD and NetLSD whose rule-B3 change point is reproducible, meaning a seed s.d. of at most 2 grid steps. Without that filter, SGD wins everywhere on amplitude alone, even where its $\hat\theta$ is random.
+""")
 code(r"""
 def verdict_rows():
     out = []
@@ -289,11 +327,12 @@ def verdict_rows():
             spread = max(t.loc["SAGD", "B3_sd_idx"], t.loc[ref, "B3_sd_idx"], 0.5)
             same_cp = abs(t.loc["SAGD", "idx_B3"] - t.loc[ref, "idx_B3"]) <= spread
             s5 = S5.get(setting)
-            best = t.drop(index=["DEG", "SAGD_lim"]).amp.idxmax()
+            ok = t.drop(index=["DEG", "SAGD_lim"]); ok = ok[ok.B3_sd_idx <= 2]     # reproducible change point only
+            best = ok.amp.idxmax() if len(ok) else None
             row = {"setting": setting, "delta_lim range": f"{st.delta_lim.min():.2f}–{st.delta_lim.max():.2f}",
-                   f"SAGD ≈ {ref}?": f"{'yes' if (rho > 0.9 and same_cp) else 'no'} (rho {rho:.2f}±{rsd:.2f})",
+                   "SAGD ≈ DEG? (S3: SAGD_lim)": f"{'yes' if (rho > 0.9 and same_cp) else 'no'} (rho {rho:.2f}±{rsd:.2f})",
                    **{f"{d} structural (S5)": ("–" if s5 is None else ("yes" if s5.loc[d, "structural"] else "no")) for d in ("SAGD", "SAGD_res", "SGD", "NetLSD")},
-                   "best detector (A, theta-hat)": f"{best} ({t.loc[best, 'amp']:.1f}, {t.loc[best, 'B3']:.3g})"}
+                   "best detector (A, theta-hat)": f"{best} ({t.loc[best, 'amp']:.1f}, {t.loc[best, 'B3']:.3g})" if best else "none reproducible"}
             if prefix != "S2_k":
                 thr = an.recovery_thresholds(an.recovery_frame(R))
                 row["recovery thr (BH / Lap / CTD-emb) vs KS"] = f"{thr['BetheHessian']:.2f} / {thr['Laplacian']:.2f} / {thr['CTD_embedding']:.2f} vs {an.ks(v):.2f}"
