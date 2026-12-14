@@ -28,7 +28,7 @@ import detectors as det  # noqa: E402
 import generators as gen  # noqa: E402
 
 CACHE = HERE / "cache"
-VERSION = "v1"
+VERSION = "v2"     # v2: SGD on each graph's own LCC (exact W1 for unequal N)
 P_GRID = np.geomspace(1e-4, 1.0, 40)
 EPS_GRID = np.round(np.linspace(0.01, 1.0, 40), 4)
 TWIN_EVERY = 4
@@ -86,9 +86,7 @@ def build(spec, theta, seed, i):
 
 
 def summarise_sweep(graphs, truths, seed):
-    common = det.common_nodes(graphs)
-    sums = [det.summarise(g, truth=t, sgd_nodes=common, seed=seed) for g, t in zip(graphs, truths)]
-    return sums, common
+    return [det.summarise(g, truth=t, seed=seed) for g, t in zip(graphs, truths)]
 
 
 def analyse(sums, x):
@@ -101,9 +99,9 @@ def sweep_job(setting, seed):
     spec = SETTINGS[setting]
     theta, x = grid_of(spec)
     built = [build(spec, t, seed, i) for i, t in enumerate(theta)]
-    sums, common = summarise_sweep([g for g, _ in built], [t for _, t in built], seed)
+    sums = summarise_sweep([g for g, _ in built], [t for _, t in built], seed)
     D, cps = analyse(sums, x)
-    return dict(setting=setting, seed=seed, theta=theta, x=x, D=D, cps=cps, n_common=len(common),
+    return dict(setting=setting, seed=seed, theta=theta, x=x, D=D, cps=cps,
                 stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums])
 
 
@@ -121,10 +119,9 @@ def twin_job(setting, seed):
         twins.append(h)
         truths.append(t)
         info.append(dict(edges=m, swaps=swaps))
-    sums, common = summarise_sweep(twins, truths, seed)
+    sums = summarise_sweep(twins, truths, seed)
     D, cps = analyse(sums, x[idx])
-    return dict(setting=setting, seed=seed, idx=idx, theta=theta[idx], x=x[idx], D=D, cps=cps,
-                n_common=len(common), stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums],
+    return dict(setting=setting, seed=seed, idx=idx, theta=theta[idx], x=x[idx], D=D, cps=cps, stats=[s["stats"] for s in sums], recovery=[s.get("recovery") for s in sums],
                 info=info)
 
 
@@ -160,6 +157,12 @@ def s0_job():
     Sc = np.sort((Phi - Phi.min(0)) / (Phi.max(0) - Phi.min(0)), axis=0)
     out["sgd_ctd_scaling_diff"] = abs(det.sgd(Sc, S2) - det.sgd(S, S2))
     out["sgd_ctd_scaling_maxdiff_matrix"] = np.abs(Sc - S).max()
+    # unequal N: exact W1 of the merged-breakpoint formula vs scipy, column by column
+    g3 = nx.fast_gnp_random_graph(173, 0.08, seed=3)
+    S3 = det.sgd_matrix(*det.lsym_eigh(det.adjacency(g3, det.lcc_nodes(g3))), np.float64)
+    R = min(S.shape[1], S3.shape[1])
+    ref = np.mean([min(wasserstein_distance(S[:, r], S3[:, r]), wasserstein_distance(S[:, r], 1 - S3[:, r])) for r in range(R)])
+    out["sgd_unequal_vs_scipy"] = abs(det.sgd(S, S3) - ref)
     out["sgd_float32_vs_float64"] = abs(det.sgd(det.sgd_matrix(d, lam, psi), S2.astype(np.float32)) - det.sgd(S, S2))
     a, b = rng.standard_normal(500), rng.standard_normal(500) + 0.3
     out["w1_sorted"], out["w1_scipy"] = np.abs(np.sort(a) - np.sort(b)).mean(), wasserstein_distance(a, b)
@@ -174,7 +177,7 @@ def s0_job():
     for n in (1000, 2000, 4000):
         gg, t = gen.make("sbm", n=n, c=10, eps=0.3, seed=1)
         t0 = time.time()
-        det.summarise(gg, truth=t, sgd_nodes=det.lcc_nodes(gg))
+        det.summarise(gg, truth=t)
         timing.append(dict(n=n, seconds=time.time() - t0, threads=os.environ["OMP_NUM_THREADS"]))
     out["timing"] = timing
     return out

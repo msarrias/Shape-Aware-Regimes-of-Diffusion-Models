@@ -92,9 +92,24 @@ def sgd_matrix(d, lam, psi, dtype=np.float32):
 
 
 def sgd(Sa, Sb):
-    """SGD = mean_r min_{+-} W1; the sign flip of a min-max normalised column v is 1 - v (sorted: 1 - v[::-1])."""
-    same = np.abs(Sa - Sb).mean(0)
-    flip = np.abs(Sa - (1.0 - Sb[::-1])).mean(0)
+    """SGD = mean_r min_{+-} W1 over r = 1..min(N, N')-1 (as in the thesis code, which allows N != N').
+
+    The sign flip of a min-max normalised column v is 1 - v (sorted: 1 - v[::-1]).  Equal N: W1 = mean |a - b| of the
+    sorted columns.  Unequal N: exact W1 = integral of |F^-1 - G^-1|, evaluated on the union of the two quantile
+    breakpoint grids {i/N} and {j/N'} (the same for every column, so it is vectorised over r)."""
+    R = min(Sa.shape[1], Sb.shape[1])
+    A, B = Sa[:, :R], Sb[:, :R]
+    Bf = 1.0 - B[::-1]
+    n, m = len(A), len(B)
+    if n == m:
+        same, flip = np.abs(A - B).mean(0), np.abs(A - Bf).mean(0)
+    else:
+        t = np.union1d(np.arange(1, n + 1) / n, np.arange(1, m + 1) / m)
+        dt = np.diff(np.r_[0.0, t])
+        mid = t - dt / 2
+        ia, ib = np.minimum((mid * n).astype(int), n - 1), np.minimum((mid * m).astype(int), m - 1)
+        same = dt @ np.abs(A[ia] - B[ib])
+        flip = dt @ np.abs(A[ia] - Bf[ib])
     return float(np.minimum(same, flip).mean())
 
 
@@ -124,7 +139,7 @@ def recovery(A, d, lam, psi, truth, seed):
 
 
 # ------------------------------------------------------------------ per-graph summary
-def summarise(g, *, truth=None, sgd_nodes=None, seed=0, controls=False):
+def summarise(g, *, truth=None, seed=0, controls=False, with_sgd=True):
     """Everything a sweep needs from one graph; the full CTD matrix is discarded after this call."""
     nodes = lcc_nodes(g)
     A = adjacency(g, nodes)
@@ -154,25 +169,9 @@ def summarise(g, *, truth=None, sgd_nodes=None, seed=0, controls=False):
                             tree_identity_err=np.abs(c - A.sum() * spd).max() / c.max())
     if truth is not None:
         out["recovery"] = recovery(A, d, lam, psi, np.asarray(truth)[nodes], seed)
-    if sgd_nodes is not None:
-        if len(sgd_nodes) == len(nodes) and np.array_equal(sgd_nodes, nodes):
-            out["sgd"] = sgd_matrix(d, lam, psi)
-        else:
-            out["sgd"] = sgd_matrix(*lsym_eigh(adjacency(g, sgd_nodes)))
+    if with_sgd:
+        out["sgd"] = sgd_matrix(d, lam, psi)
     return out
-
-
-def common_nodes(graphs):
-    """Largest node set on which every graph of a sweep induces a connected subgraph: start from the intersection of
-    the LCCs and shrink to the LCC of each induced subgraph until stable."""
-    S = set.intersection(*(set(lcc_nodes(g).tolist()) for g in graphs))
-    while True:
-        T = S
-        for g in graphs:
-            T = T & set(lcc_nodes(g.subgraph(T)).tolist())
-        if T == S:
-            return np.array(sorted(S))
-        S = T
 
 
 # ------------------------------------------------------------------ pairwise distance matrices
