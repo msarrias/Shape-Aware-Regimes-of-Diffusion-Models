@@ -5,7 +5,7 @@
     g = load_dataset("iris", "thesis")   # dict: W (dense, float), edges, weights, labels, X, meta
 
 Graphs (seed 0):
-  ER, ring, SBM                         -- construction "graph"
+  ER, ring, WS_p0.01, WS_p0.1, SBM      -- simulated graphs, construction "graph"
   gauss3d, iris, mixture (point clouds) -- constructions "thesis" and "knn10"
 
 "thesis" is the Chapter 4 construction imported from the reproduction code (ctdlimit.isaac): mutual kNN from k = 5 upward
@@ -26,7 +26,9 @@ sys.path.insert(0, str(Path.home() / "ctd-limit-analysis" / "scripts" / "lib"))
 from ctdlimit import isaac  # noqa: E402
 
 SEED = 0
-GRAPHS = [("ER", "graph"), ("ring", "graph"), ("SBM", "graph"),
+SIMULATED = ["ER", "ring", "WS_p0.01", "WS_p0.1", "SBM"]
+FROM_DATA = ["gauss3d", "iris", "mixture"]
+GRAPHS = [*[(name, "graph") for name in SIMULATED],
           *[(name, c) for name in ("gauss3d", "iris", "mixture") for c in ("thesis", "knn10")]]
 
 
@@ -44,6 +46,12 @@ def er():
 def ring():
     g = nx.watts_strogatz_graph(1000, 10, 0.0, seed=SEED)
     return nx.to_numpy_array(g), None, None, {}
+
+
+def ws(p):
+    """Watts-Strogatz small world: the ring above with each edge rewired with probability p (resampled until connected)."""
+    g = nx.connected_watts_strogatz_graph(1000, 10, p, seed=SEED)
+    return nx.to_numpy_array(g), None, None, dict(p=p, k=10)
 
 
 def sbm(n=1000, c=10, ratio=20):
@@ -84,7 +92,7 @@ def knn10(X, k=10):
     return np.maximum(A, A.T), dict(k=k)
 
 
-GENERATORS = {"ER": er, "ring": ring, "SBM": sbm}
+GENERATORS = {"ER": er, "ring": ring, "WS_p0.01": lambda: ws(0.01), "WS_p0.1": lambda: ws(0.1), "SBM": sbm}
 CONSTRUCTIONS = {"thesis": thesis, "knn10": knn10}
 
 

@@ -23,7 +23,7 @@ import numpy as np, pandas as pd, matplotlib as mpl, matplotlib.pyplot as plt, n
 from IPython.display import display
 HERE = Path.cwd()
 sys.path[:0] = [str(HERE), str(HERE.parent / "datasets")]
-from graph_datasets import load_dataset, GRAPHS
+from graph_datasets import load_dataset, GRAPHS, SIMULATED, FROM_DATA
 import decomposition as dc
 
 FIG = HERE / "figures"; FIG.mkdir(exist_ok=True)
@@ -52,14 +52,14 @@ def row(key, g):
                 lambda2=lam2, **{"k*": m.get("k_star", m.get("k", "–")), "sigma*": m.get("sigma_star", np.nan),
                                  "bridging edges": m.get("bridges", "–")}, labels="yes" if g["labels"] is not None else "no")
 DATA = pd.DataFrame([row(k, g) for k, g in G.items()]).set_index("graph")
-display(DATA.style.format({"mean degree": "{:.3g}", "min degree": "{:.3g}", "lambda2": "{:.3g}", "sigma*": "{:.3g}"}, na_rep="–"))
-""")
-md("""
-### What the data look like
-
-There is one figure per dataset:
-- **Graphs:** a node–link drawing and the adjacency matrix.
-- **Point clouds:** the points, and the `thesis` graph drawn on the same coordinates, with its bridging edges in red. The 4-D and $10^4$-D clouds are shown in their first two principal components.
+FAMILY = {k: ("simulated" if g["meta"]["construction"] == "graph" else "from data") for k, g in G.items()}
+fmt = {"mean degree": "{:.3g}", "min degree": "{:.3g}", "lambda2": "{:.3g}", "sigma*": "{:.3g}"}
+for fam in ("simulated", "from data"):
+    sub = DATA[[FAMILY[k] == fam for k in DATA.index]]
+    if fam == "simulated":
+        sub = sub.drop(columns=["construction", "N before LCC", "weighted", "sigma*", "bridging edges"])
+    print({"simulated": "Simulated graphs", "from data": "Graphs built from data"}[fam])
+    display(sub.style.format({k: v for k, v in fmt.items() if k in sub}, na_rep="–"))
 """)
 code(r"""
 def pca2(X):
@@ -67,51 +67,82 @@ def pca2(X):
     U, s, _ = np.linalg.svd(Xc, full_matrices=False)
     return U[:, :2] * s[:2]
 
-def node_colors(y, n):
+def node_colors(y):
     return "#555555" if y is None else [LABEL_COL[v % len(LABEL_COL)] for v in y]
 
-def draw_edges(ax, P, W, bridges=(), lw=0.25, alpha=0.25):
+def draw_graph(ax, P, W, y=None, bridges=(), lw=0.2, alpha=0.15, s=2):
     i, j = np.nonzero(np.triu(W, 1))
-    segs = np.stack([P[i], P[j]], 1)
-    ax.add_collection(mpl.collections.LineCollection(segs, colors="0.45", linewidths=lw, alpha=alpha, zorder=1))
+    ax.add_collection(mpl.collections.LineCollection(np.stack([P[i], P[j]], 1), colors="0.45", linewidths=lw, alpha=alpha, zorder=1))
     for a, b in bridges:
-        ax.plot(*P[[a, b]].T, color="#e0301e", lw=1.4, zorder=3)
+        ax.plot(*P[[a, b]].T, color="#e0301e", lw=1.3, zorder=3)
+    ax.scatter(*P.T, s=s, c=node_colors(y), lw=0, zorder=2)
+    ax.autoscale_view()
 
-LAYOUT = {"ER": lambda g: nx.spring_layout(g, seed=0), "SBM": lambda g: nx.spring_layout(g, seed=0),
-          "ring": lambda g: nx.circular_layout(g)}
-for name in ("ER", "ring", "SBM"):
+def draw_adjacency(ax, W, order=None, bridges=()):
+    order = np.arange(len(W)) if order is None else order
+    ax.spy(W[np.ix_(order, order)], markersize=0.25, color="k")
+    if len(bridges):
+        pos = np.argsort(order)                      # node -> position in the ordering
+        b = np.asarray(bridges)
+        ax.plot(pos[b[:, 1]], pos[b[:, 0]], "o", color="#e0301e", ms=3); ax.plot(pos[b[:, 0]], pos[b[:, 1]], "o", color="#e0301e", ms=3)
+    ax.tick_params(labelsize=6, length=2)
+    ax.set_xlabel("node", fontsize=7)
+""")
+
+# ---- simulated graphs
+md("""
+### Simulated graphs
+
+**Top row:** each graph. ER and the SBM use a spring layout (seed 0); the ring and the two Watts–Strogatz graphs are drawn on a circle, so the rewired shortcuts show as chords. SBM nodes are coloured by block.
+
+**Bottom row:** the adjacency matrix, in the generator's node order.
+""")
+code(r"""
+SIM_LAYOUT = {"ER": "spring", "ring": "circle", "WS_p0.01": "circle", "WS_p0.1": "circle", "SBM": "spring"}
+SIM_TITLE = {"ER": r"ER, $\bar d=20$", "ring": r"ring, $k=10$ (WS $p=0$)", "WS_p0.01": r"WS, $k=10$, $p=0.01$",
+             "WS_p0.1": r"WS, $k=10$, $p=0.1$", "SBM": r"SBM, $c_{\mathrm{in}}/c_{\mathrm{out}}=20$"}
+fig, axs = plt.subplots(2, len(SIMULATED), figsize=(11, 4.6), constrained_layout=True)
+for col, name in enumerate(SIMULATED):
     g = G[f"{name}/graph"]
     nxg = nx.from_numpy_array(g["W"])
-    P = LAYOUT[name](nxg); P = np.array([P[v] for v in range(len(g["W"]))])
-    fig, axs = plt.subplots(1, 2, figsize=(6.4, 3.0), constrained_layout=True)
-    draw_edges(axs[0], P, g["W"], lw=0.2, alpha=0.15)
-    axs[0].scatter(*P.T, s=3, c=node_colors(g["labels"], len(P)), lw=0, zorder=2)
-    axs[0].set_aspect("equal"); axs[0].axis("off"); axs[0].set_title(f"{name}: node–link drawing")
-    axs[1].spy(g["W"], markersize=0.3, color="k"); axs[1].set_title("adjacency matrix"); axs[1].tick_params(labelsize=6)
-    save(fig, f"data_{name}"); plt.show()
+    lay = nx.spring_layout(nxg, seed=0) if SIM_LAYOUT[name] == "spring" else nx.circular_layout(nxg)
+    P = np.array([lay[v] for v in range(len(g["W"]))])
+    draw_graph(axs[0, col], P, g["W"], g["labels"], lw=0.15, alpha=0.12 if SIM_LAYOUT[name] == "spring" else 0.3, s=1.5)
+    axs[0, col].set_aspect("equal"); axs[0, col].axis("off"); axs[0, col].set_title(SIM_TITLE[name])
+    draw_adjacency(axs[1, col], g["W"])
+save(fig, "data_simulated"); plt.show()
+""")
 
-for name in ("gauss3d", "iris", "mixture"):
-    g = G[f"{name}/thesis"]
-    X, y = g["X"], g["labels"]
-    fig = plt.figure(figsize=(6.4, 3.0), constrained_layout=True)
-    if name == "gauss3d":
-        ax0 = fig.add_subplot(1, 2, 1, projection="3d")
-        ax0.scatter(*X.T, s=3, c="#555555", lw=0); ax0.set_xlabel("$x_1$"); ax0.set_ylabel("$x_2$"); ax0.set_zlabel("$x_3$")
-        ax0.set_title(r"$\mathcal{N}(0, I_3)$, $N=500$")
-        P = X[:, :2]; xl = ("$x_1$", "$x_2$")
-    else:
-        ax0 = fig.add_subplot(1, 2, 1)
-        P = pca2(X); xl = ("PC 1", "PC 2")
-        for v in np.unique(y):
-            ax0.scatter(*P[y == v].T, s=5, color=LABEL_COL[v], lw=0, label=f"class {v}")
-        ax0.set(xlabel=xl[0], ylabel=xl[1]); ax0.legend(markerscale=2, fontsize=6)
-        ax0.set_title({"iris": "Iris (standardised), first 2 PCs", "mixture": r"5-Gaussian mixture ($d=10^4$), first 2 PCs"}[name])
-    ax1 = fig.add_subplot(1, 2, 2)
-    draw_edges(ax1, P, g["W"], g["meta"]["bridge_edges"])
-    ax1.scatter(*P.T, s=4, c=node_colors(y, len(P)), lw=0, zorder=2)
-    m = g["meta"]
-    ax1.set(xlabel=xl[0], ylabel=xl[1], title=rf"thesis graph: $k^*={m['k_star']}$, $\sigma^*={m['sigma_star']:.3g}$, {m['bridges']} bridges (red)")
-    save(fig, f"data_{name}"); plt.show()
+# ---- graphs from data
+md("""
+### Graphs built from data
+
+Each point cloud gives two graphs: `thesis` (the Chapter 4 construction) and `knn10` (symmetric $k=10$ kNN, unweighted, largest component).
+
+**Top row:** the graph drawn on the data.
+- gauss3d is shown in $(x_1, x_2)$; Iris (4-D) and the mixture ($10^4$-D) in their first two principal components. The mixture's clusters are about 400 apart and about 140 wide, so each cluster collapses to a dot.
+- Nodes are coloured by class where there are labels.
+- The thesis construction's bridging edges are drawn in red.
+
+**Bottom row:** the adjacency matrix (structure only, ignoring weights), with nodes sorted by class and then by the first plotted coordinate. Bridging edges are marked in red.
+""")
+code(r"""
+fig, axs = plt.subplots(2, 2 * len(FROM_DATA), figsize=(13, 4.8), constrained_layout=True)
+for n, name in enumerate(FROM_DATA):
+    for c, cons in enumerate(("thesis", "knn10")):
+        col = 2 * n + c
+        g = G[f"{name}/{cons}"]
+        X, y, m = g["X"], g["labels"], g["meta"]
+        P = X[:, :2] if name == "gauss3d" else pca2(X)
+        br = m.get("bridge_edges", [])
+        draw_graph(axs[0, col], P, g["W"], y, br, lw=0.25, alpha=0.25, s=3)
+        info = (rf"$k^*={m['k_star']}$, $\sigma^*={m['sigma_star']:.3g}$, {m['bridges']} bridges" if cons == "thesis"
+                else rf"$k=10$, LCC {m['n_lcc']}/{m['n_original']}")
+        axs[0, col].set_title(f"{name} / {cons}\n" + info, fontsize=7.5)
+        axs[0, col].set_xlabel("$x_1$" if name == "gauss3d" else "PC 1", fontsize=7); axs[0, col].tick_params(labelsize=6)
+        order = np.lexsort((P[:, 0], np.zeros(len(P)) if y is None else y))
+        draw_adjacency(axs[1, col], g["W"], order, br)
+save(fig, "data_from_points"); plt.show()
 """)
 
 # ------------------------------------------------------------------ 2. decomposition
@@ -186,7 +217,8 @@ md(r"""
 Each panel plots up to 20,000 random pairs, with the line $c=D$. Pairs are coloured by same or different class where labels exist (SBM blocks, Iris species, mixture components).
 """)
 code(r"""
-fig, axs = plt.subplots(3, 3, figsize=(8.0, 7.2), constrained_layout=True)
+fig, axs = plt.subplots(3, 4, figsize=(10.5, 7.2), constrained_layout=True)
+for ax in axs.ravel()[len(order):]: ax.axis("off")
 rng = np.random.default_rng(0)
 for ax, k in zip(axs.ravel(), order):
     r, y = RES[k], G[k]["labels"]
@@ -202,7 +234,7 @@ for ax, k in zip(axs.ravel(), order):
     lo, hi = min(D.min(), c.min()), max(D.max(), c.max())
     ax.plot([lo, hi], [lo, hi], "k--", lw=0.8)
     ax.set(xscale="log", yscale="log", title=k)
-for ax in axs[-1]: ax.set_xlabel(r"$D_{ij}=\mathrm{vol}(1/d_i+1/d_j)$")
+for ax in axs.ravel()[len(order) - 4:len(order)]: ax.set_xlabel(r"$D_{ij}=\mathrm{vol}(1/d_i+1/d_j)$")
 for ax in axs[:, 0]: ax.set_ylabel(r"$c_{ij}$")
 save(fig, "c_vs_D"); plt.show()
 """)
