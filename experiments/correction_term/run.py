@@ -174,16 +174,17 @@ def families():
 
 def c5_job(name, lst):
     res = [load("main", s) for s in lst]
-    ok = np.array([not r["disconnected"] for r in res])
-    res = [r for r in res if not r["disconnected"]]
+    # numerically degenerate graphs (lambda_2 < 1e-8: c is not defined to working precision) are dropped like disconnected ones
+    ok = np.array([not r["disconnected"] and not r["stats"]["degenerate"] for r in res])
+    res = [r for r, o in zip(res, ok) if o]
     n = len(res)
     mats = {}
     for inp in cr.SAGD_INPUTS:
         for nm in cr.NORMS:
-            Qm = np.stack([r["q_sagd"][(inp, nm)] for r in res])
+            # a constant array (D on a regular graph) is 0/0 under min-max; map it to 0, as simulated_graphs' _guard did
+            Qm = np.nan_to_num(np.stack([r["q_sagd"][(inp, nm)] for r in res]), nan=0.0)
             mats[(inp, nm)] = np.abs(Qm[:, None, :] - Qm[None, :, :]).mean(-1)
-    return dict(family=name, specs=[s for s, o in zip(lst, ok) if o], dropped_disconnected=int((~ok).sum()),
-                degenerate=np.array([r["stats"]["degenerate"] for r in res]), mats=mats, n=n)
+    return dict(family=name, specs=[s for s, o in zip(lst, ok) if o], dropped_degenerate=int((~ok).sum()), mats=mats, n=n)
 
 
 # ------------------------------------------------------------------ driver

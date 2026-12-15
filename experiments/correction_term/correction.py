@@ -355,6 +355,7 @@ def twin_pairs(T, i, j, m):
     Rout = vol * modal_pairs(Delta2, g, np.arange(m))
     R = R_full[i, j]
     return dict(R=R, Rout=Rout, Rbulk=R - Rout, c=R + vol * (1 / d[i] + 1 / d[j]), q_r=quantiles(r), lambda2=lam[1],
+                k_eff=np.mean(d ** 2 / (T ** 2).sum(1)), d_mean=d.mean(), d_min=d.min(),
                 r_absmedian=np.median(np.abs(r)), Rout_share=(vol * modal(U, g, np.arange(m))[iu]).mean() / R_full[iu].mean())
 
 
