@@ -84,7 +84,7 @@ def draw_adjacency(ax, W, order=None, bridges=()):
     if len(bridges):
         pos = np.argsort(order)                      # node -> position in the ordering
         b = np.asarray(bridges)
-        ax.plot(pos[b[:, 1]], pos[b[:, 0]], "o", color="#e0301e", ms=3); ax.plot(pos[b[:, 0]], pos[b[:, 1]], "o", color="#e0301e", ms=3)
+        ax.plot(pos[b[:, 1]], pos[b[:, 0]], "o", color="#e0301e", ms=3, clip_on=False); ax.plot(pos[b[:, 0]], pos[b[:, 1]], "o", color="#e0301e", ms=3, clip_on=False)
     ax.tick_params(labelsize=6, length=2)
     ax.set_xlabel("node", fontsize=7)
 """)
@@ -93,7 +93,10 @@ def draw_adjacency(ax, W, order=None, bridges=()):
 md(r"""
 ### Simulated graphs: one example per model
 
-Each model is shown with one example graph (top: drawing; bottom: adjacency matrix). The text panel states the comparison setting: what is held fixed and what is varied when these models are compared later.
+One slide figure with one column per model. The rows are:
+1. the comparison setting: what is held fixed and what is varied when these models are compared later;
+2. an example graph;
+3. its adjacency matrix.
 
 | model | fixed | varied | example shown |
 |---|---|---|---|
@@ -103,39 +106,44 @@ Each model is shown with one example graph (top: drawing; bottom: adjacency matr
 """)
 code(r"""
 SIM_EXAMPLES = {
-    "ER": dict(key="ER/graph", layout="spring", title=r"Erdős–Rényi, $\bar d=20$",
-               setting="Erdős–Rényi\n\nfixed:  $N = 1000$\nvary:   mean degree\n           $\\bar d \\in \\{5, 10, 20, 40\\}$\n\nexample: $\\bar d = 20$"),
-    "WS": dict(key="WS_p0.1/graph", layout="circle", title=r"Watts–Strogatz, $k=10$, $p=0.1$",
-               setting="Watts–Strogatz\n\nfixed:  $N = 1000$, $k = 10$\nvary:   rewiring $p$\n           $p \\in \\{0.1, 0.3, 0.5, 0.9\\}$\n           (+ lattice $p=0$, $p=0.01$)\n\nexample: $p = 0.1$"),
-    "SBM": dict(key="SBM/graph", layout="spring", title=r"SBM, $c_{\mathrm{in}}/c_{\mathrm{out}}=20$",
-                setting="SBM, 2 equal blocks\n\nfixed:  $N = 1000$, $\\bar d = 10$\nvary:   $c_{\\mathrm{in}}/c_{\\mathrm{out}}$\n           $\\in \\{1, 2, 5, 10, 20\\}$\n           (Kesten–Stigum $\\approx 1.9$)\n\nexample: ratio 20"),
+    "ER": dict(key="ER/graph", layout="spring", title="Erdős–Rényi",
+               setting="fixed:  $N = 1000$\nvary:   $\\bar d \\in \\{5, 10, 20, 40\\}$\nexample: $\\bar d = 20$"),
+    "WS": dict(key="WS_p0.1/graph", layout="circle", title="Watts–Strogatz",
+               setting="fixed:  $N = 1000$, $k = 10$\nvary:   $p \\in \\{0.1, 0.3, 0.5, 0.9\\}$\n           (+ lattice $p = 0$, $0.01$)\nexample: $p = 0.1$"),
+    "SBM": dict(key="SBM/graph", layout="spring", title="SBM, 2 blocks",
+                setting="fixed:  $N = 1000$, $\\bar d = 10$\nvary:   $c_{\\mathrm{in}}/c_{\\mathrm{out}} \\in \\{1, 2, 5, 10, 20\\}$\n           (Kesten–Stigum $\\approx 1.9$)\nexample: ratio 20"),
 }
 
-def example_figure(P, W, y, title, setting, bridges=(), order=None, xlabel=None, axis_off=False):
-    # slide layout, one landscape row: graph | adjacency matrix | comparison setting
-    fig, (ax_g, ax_a, ax_t) = plt.subplots(1, 3, figsize=(10, 3.5), constrained_layout=True,
-                                           gridspec_kw=dict(width_ratios=[1, 1, 0.95]))
-    draw_graph(ax_g, P, W, y, bridges, lw=0.2, alpha=0.2, s=2)
-    ax_g.set_title(title, fontsize=10)
-    if axis_off:
-        ax_g.set_aspect("equal"); ax_g.axis("off")
-    else:
-        ax_g.set_box_aspect(1)
-        ax_g.set_xlabel(xlabel, fontsize=8); ax_g.tick_params(labelsize=7)
-    draw_adjacency(ax_a, W, order, bridges)
-    ax_a.set_title("adjacency matrix", fontsize=10); ax_a.xaxis.set_ticks_position("bottom"); ax_a.xaxis.set_label_position("bottom")
-    ax_t.axis("off")
-    ax_t.text(0.02, 0.5, setting, va="center", ha="left", fontsize=10, linespacing=1.45, transform=ax_t.transAxes,
-              bbox=dict(boxstyle="round,pad=0.7", fc="#f4f4f2", ec="#c9c8c3"))
+def examples_figure(panels):
+    # slide layout: one column per example; rows = comparison setting, graph, adjacency matrix
+    fig, axs = plt.subplots(3, len(panels), figsize=(9.5, 7.6), constrained_layout=True,
+                            gridspec_kw=dict(height_ratios=[0.42, 1, 1]))
+    for col, p in enumerate(panels):
+        ax_t, ax_g, ax_a = axs[:, col]
+        ax_t.axis("off")
+        ax_t.set_title(p["title"], fontsize=11.5)
+        ax_t.text(0.5, 0.5, p["setting"], va="center", ha="center", fontsize=8.5, linespacing=1.45, transform=ax_t.transAxes,
+                  bbox=dict(boxstyle="round,pad=0.5", fc="#f4f4f2", ec="#c9c8c3"))
+        draw_graph(ax_g, p["P"], p["W"], p["y"], p.get("bridges", ()), lw=0.2, alpha=0.2, s=2)
+        if p.get("xlabel"):
+            ax_g.set_box_aspect(1); ax_g.set_xlabel(p["xlabel"], fontsize=8); ax_g.tick_params(labelsize=7)
+        else:
+            ax_g.set_aspect("equal"); ax_g.axis("off")
+        draw_adjacency(ax_a, p["W"], p.get("order"), p.get("bridges", ()))
+        ax_a.xaxis.set_ticks_position("bottom"); ax_a.xaxis.set_label_position("bottom")
+    x_lab = -0.24 if panels[0].get("xlabel") else -0.08          # clear of the tick labels when the graph has axes
+    axs[1, 0].text(x_lab, 0.5, "graph", rotation=90, va="center", ha="right", fontsize=10.5, transform=axs[1, 0].transAxes)
+    axs[2, 0].text(-0.24, 0.5, "adjacency matrix", rotation=90, va="center", ha="right", fontsize=10.5, transform=axs[2, 0].transAxes)
     return fig
 
+panels = []
 for name, ex in SIM_EXAMPLES.items():
     g = G[ex["key"]]
     nxg = nx.from_numpy_array(g["W"])
     lay = nx.spring_layout(nxg, seed=0) if ex["layout"] == "spring" else nx.circular_layout(nxg)
-    P = np.array([lay[v] for v in range(len(g["W"]))])
-    fig = example_figure(P, g["W"], g["labels"], ex["title"], ex["setting"], axis_off=True)
-    save(fig, f"example_{name}"); plt.show()
+    panels.append(dict(ex, W=g["W"], y=g["labels"], P=np.array([lay[v] for v in range(len(g["W"]))])))
+fig = examples_figure(panels)
+save(fig, "examples_simulated"); plt.show()
 """)
 
 # ---- graphs from data
@@ -159,21 +167,22 @@ The thesis calibrated $k^*$ and $\sigma^*$ over many datasets: $(9, 0.43)$ for g
 """)
 code(r"""
 DATA_EXAMPLES = {
-    "gauss3d": dict(title=r"$\mathcal{N}(0, I_3)$, thesis graph", xlabel="$x_1$",
-                    setting="gauss3d: $\\mathcal{{N}}(0, I_3)$\n\nfixed:  $N = 500$, $d = 3$\nvary $k$:  $k \\in \\{{9,\\dots,32\\}}$ at $\\sigma^*$\nvary $\\sigma$:  $\\sigma \\in [0.27, 0.63]$ at $k^*$\nalt.:   knn10 (fixed $k = 10$)\n\nthis graph:\n$k^* = {k}$, $\\sigma^* = {s:.3g}$, {b} bridges"),
-    "iris": dict(title="Iris (standardised), thesis graph", xlabel="PC 1",
-                 setting="Iris (standardised)\n\nfixed:  $N = 150$, $d = 4$\nvary $k$:  $k^*-1, \\dots, k^*+9$ at $\\sigma^*$\nvary $\\sigma$:  5–95 % of edge lengths\n            at $k^*$ (25 values)\nalt.:   knn10 (fixed $k = 10$)\n\nthis graph:\n$k^* = {k}$, $\\sigma^* = {s:.3g}$, {b} bridges"),
-    "mixture": dict(title=r"5-Gaussian mixture ($d=10^4$), thesis graph", xlabel="PC 1",
-                    setting="5-Gaussian mixture\n\nfixed:  $N = 500$, $d = 10^4$\nvary $k$:  $k \\in \\{{46,\\dots,70\\}}$ at $\\sigma^*$\nvary $\\sigma$:  $\\sigma \\in [136, 145]$ at $k^*$\nalt.:   knn10 (fixed $k = 10$)\n\nthis graph:\n$k^* = {k}$, $\\sigma^* = {s:.4g}$, {b} bridges"),
+    "gauss3d": dict(title=r"$\mathcal{N}(0, I_3)$", xlabel="$x_1$",
+                    setting="fixed:  $N = 500$, $d = 3$\nvary $k$:  $9, \\dots, 32$ at $\\sigma^*$\nvary $\\sigma$:  $[0.27, 0.63]$ at $k^*$\nthis graph: $k^* = {k}$, $\\sigma^* = {s:.3g}$, {b} bridges"),
+    "iris": dict(title="Iris (standardised)", xlabel="PC 1",
+                 setting="fixed:  $N = 150$, $d = 4$\nvary $k$:  $k^*-1, \\dots, k^*+9$ at $\\sigma^*$\nvary $\\sigma$:  5–95 % of edge lengths at $k^*$\nthis graph: $k^* = {k}$, $\\sigma^* = {s:.3g}$, {b} bridges"),
+    "mixture": dict(title=r"5-Gaussian mixture ($d = 10^4$)", xlabel="PC 1",
+                    setting="fixed:  $N = 500$, $d = 10^4$\nvary $k$:  $46, \\dots, 70$ at $\\sigma^*$\nvary $\\sigma$:  $[136, 145]$ at $k^*$\nthis graph: $k^* = {k}$, $\\sigma^* = {s:.4g}$, {b} bridges"),
 }
+panels = []
 for name, ex in DATA_EXAMPLES.items():
     g = G[f"{name}/thesis"]
     X, y, m = g["X"], g["labels"], g["meta"]
     P = X[:, :2] if name == "gauss3d" else pca2(X)
-    order = np.lexsort((P[:, 0], np.zeros(len(P)) if y is None else y))
-    setting = ex["setting"].format(k=m["k_star"], s=m["sigma_star"], b=m["bridges"])
-    fig = example_figure(P, g["W"], y, ex["title"], setting, m["bridge_edges"], order, xlabel=ex["xlabel"])
-    save(fig, f"example_{name}"); plt.show()
+    panels.append(dict(ex, setting=ex["setting"].format(k=m["k_star"], s=m["sigma_star"], b=m["bridges"]), W=g["W"], y=y, P=P,
+                       bridges=m["bridge_edges"], order=np.lexsort((P[:, 0], np.zeros(len(P)) if y is None else y))))
+fig = examples_figure(panels)
+save(fig, "examples_data"); plt.show()
 """)
 
 # ------------------------------------------------------------------ 2. decomposition

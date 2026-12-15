@@ -59,7 +59,7 @@ T["DECISIONS"] = r"""
 8. **Checks.** $c$ is computed as $\mathrm{vol}\sum_{\alpha\ge2}\Delta^2/\lambda$, independently of $D$ and $R$, and is also checked against the pseudoinverse of the unnormalised Laplacian.
 9. **Pairs.** All graphs have $N\le2000$, so every pair $i<j$ is used. The 20,000-pair sampling (seed 0) is implemented but not triggered. The scatter plots show 20,000 randomly chosen pairs per graph.
 10. **Mean shares are weighted by large distances.** They are shares of the mean CTD, as specified, so pairs with very large $c$ (low-degree or bridged nodes) dominate them. Median $|R/D|$ is the typical-pair view.
-11. **Example figures.** There is one figure per model (ER, Watts–Strogatz, SBM) and one per dataset (gauss3d, Iris, mixture, each with its `thesis` graph). Each shows the example graph on top, its adjacency matrix below, and a text panel with the comparison setting.
+11. **Example figures.** There are two slide figures: `examples_simulated` (ER, Watts–Strogatz, SBM) and `examples_data` (gauss3d, Iris, mixture, each with its `thesis` graph). Each has one column per example, and three rows: the comparison setting, the graph, and the adjacency matrix.
     - **Layouts:** ER and SBM use a spring layout (seed 0); Watts–Strogatz a circle.
     - **Point clouds:** Iris and the mixture are shown in their first two principal components, gauss3d in $(x_1, x_2)$.
     - **Adjacency matrices of data graphs:** nodes are sorted by class, then by the first coordinate.
