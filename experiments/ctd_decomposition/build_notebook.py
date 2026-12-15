@@ -112,19 +112,21 @@ SIM_EXAMPLES = {
 }
 
 def example_figure(P, W, y, title, setting, bridges=(), order=None, xlabel=None, axis_off=False):
-    fig = plt.figure(figsize=(6.0, 5.4), constrained_layout=True)
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.0, 0.75])
-    ax_g, ax_a, ax_t = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[:, 1])
+    # slide layout, one landscape row: graph | adjacency matrix | comparison setting
+    fig, (ax_g, ax_a, ax_t) = plt.subplots(1, 3, figsize=(10, 3.5), constrained_layout=True,
+                                           gridspec_kw=dict(width_ratios=[1, 1, 0.95]))
     draw_graph(ax_g, P, W, y, bridges, lw=0.2, alpha=0.2, s=2)
-    ax_g.set_title(title)
+    ax_g.set_title(title, fontsize=10)
     if axis_off:
         ax_g.set_aspect("equal"); ax_g.axis("off")
-    elif xlabel:
-        ax_g.set_xlabel(xlabel, fontsize=7); ax_g.tick_params(labelsize=6)
-    draw_adjacency(ax_a, W, order, bridges); ax_a.set_title("adjacency matrix", fontsize=8)
+    else:
+        ax_g.set_box_aspect(1)
+        ax_g.set_xlabel(xlabel, fontsize=8); ax_g.tick_params(labelsize=7)
+    draw_adjacency(ax_a, W, order, bridges)
+    ax_a.set_title("adjacency matrix", fontsize=10); ax_a.xaxis.set_ticks_position("bottom"); ax_a.xaxis.set_label_position("bottom")
     ax_t.axis("off")
-    ax_t.text(0.0, 0.98, setting, va="top", ha="left", fontsize=8.5, linespacing=1.5, transform=ax_t.transAxes,
-              bbox=dict(boxstyle="round,pad=0.6", fc="#f4f4f2", ec="#c9c8c3"))
+    ax_t.text(0.02, 0.5, setting, va="center", ha="left", fontsize=10, linespacing=1.45, transform=ax_t.transAxes,
+              bbox=dict(boxstyle="round,pad=0.7", fc="#f4f4f2", ec="#c9c8c3"))
     return fig
 
 for name, ex in SIM_EXAMPLES.items():
