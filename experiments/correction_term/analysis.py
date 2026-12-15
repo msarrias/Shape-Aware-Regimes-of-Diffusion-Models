@@ -50,7 +50,7 @@ def gid(s):
         return f"ws r{s['rep']} p={s['p']:g}"
     if s["set"] == "adaptive":
         return f"adaptive {s['data']} r{s['rep']}"
-    return f"{s['set']} r{s['rep']} k={s['k']} sigma={s['sigma']:.4g}"
+    return f"{s['set']} r{s['rep']} k={s['k']} sigma={s['sigma']:.6g}"
 
 
 def frame():
@@ -59,7 +59,7 @@ def frame():
     for o in main_results():
         s = o["spec"]
         row = dict(id=gid(s), set=s["set"], data=s["data"], rep=s["rep"], sweep=s.get("sweep"), k=s.get("k", o["info"]["k"]),
-                   sigma=s.get("sigma"), p=s.get("p"), is_ref=(s.get("k") == s.get("k_ref") and s.get("sigma") == s.get("s_ref")),
+                   sigma=s.get("sigma"), p=s.get("p"), is_ref=("k_ref" in s and s["k"] == s["k_ref"] and s["sigma"] == s["s_ref"]),
                    **{f"info_{k}": v for k, v in o["info"].items() if k not in ("k", "sigma", "p")},
                    disconnected=o["disconnected"])
         if not o["disconnected"]:
