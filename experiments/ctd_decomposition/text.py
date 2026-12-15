@@ -59,8 +59,12 @@ T["DECISIONS"] = r"""
 8. **Checks.** $c$ is computed as $\mathrm{vol}\sum_{\alpha\ge2}\Delta^2/\lambda$, independently of $D$ and $R$, and is also checked against the pseudoinverse of the unnormalised Laplacian.
 9. **Pairs.** All graphs have $N\le2000$, so every pair $i<j$ is used. The 20,000-pair sampling (seed 0) is implemented but not triggered. The scatter plots show 20,000 randomly chosen pairs per graph.
 10. **Mean shares are weighted by large distances.** They are shares of the mean CTD, as specified, so pairs with very large $c$ (low-degree or bridged nodes) dominate them. Median $|R/D|$ is the typical-pair view.
-11. **Data plots.** There are two figures: simulated graphs, then graphs built from data. Each shows the graph on the top row and its adjacency matrix below.
-    - **Layouts:** ER and SBM use a spring layout (seed 0); the ring and WS a circular layout.
-    - **Point clouds:** Iris (4-D) and the mixture ($10^4$-D) are shown in their first two principal components, gauss3d in $(x_1, x_2)$.
-    - **Adjacency matrices of data graphs:** nodes are sorted by class, then by the first plotted coordinate.
+11. **Example figures.** There is one figure per model (ER, Watts–Strogatz, SBM) and one per dataset (gauss3d, Iris, mixture, each with its `thesis` graph). Each shows the example graph on top, its adjacency matrix below, and a text panel with the comparison setting.
+    - **Layouts:** ER and SBM use a spring layout (seed 0); Watts–Strogatz a circle.
+    - **Point clouds:** Iris and the mixture are shown in their first two principal components, gauss3d in $(x_1, x_2)$.
+    - **Adjacency matrices of data graphs:** nodes are sorted by class, then by the first coordinate.
+12. **Comparison settings are described here, not run.** These are the settings the later analyses will vary; only one example graph per setting is built in this notebook.
+    - **Watts–Strogatz:** $p\in\{0.1,0.3,0.5,0.9\}$ at fixed $k$ is the thesis's setting, plus the lattice $p=0$ and $p=0.01$ already in the dataset set.
+    - **Point clouds:** the $k$- and $\sigma$-ranges are the thesis's Chapter 4 robustness grids.
+    - **ER** ($\bar d\in\{5,10,20,40\}$) and **SBM** ($c_{\mathrm{in}}/c_{\mathrm{out}}\in\{1,2,5,10,20\}$ at $\bar d=10$, bracketing the Kesten–Stigum ratio ≈ 1.9) are proposals, chosen as the simplest grids spanning the degree regime to the structure regime.
 """
